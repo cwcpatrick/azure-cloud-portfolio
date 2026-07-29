@@ -1,0 +1,118 @@
+name: Deploy Portfolio to Azure
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "infrastructure/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: azure-portfolio-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy Infrastructure and Website
+    runs-on: ubuntu-latest
+
+    environment:
+      name: production
+      url: ${{ steps.terraform_outputs.outputs.website_url }}
+
+    env:
+      TF_VERSION: "1.15.8"
+      TF_IN_AUTOMATION: "true"
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive infrastructure
+
+      - name: Initialize remote backend
+        run: terraform -chdir=infrastructure init -input=false
+
+      - name: Validate Terraform
+        run: terraform -chdir=infrastructure validate
+
+      - name: Create Terraform plan
+        run: >
+          terraform -chdir=infrastructure plan
+          -input=false
+          -lock-timeout=5m
+          -out=tfplan
+
+      - name: Apply Terraform plan
+        run: >
+          terraform -chdir=infrastructure apply
+          -input=false
+          -auto-approve
+          tfplan
+
+      - name: Read Terraform outputs
+        id: terraform_outputs
+        shell: bash
+        run: |
+          storage_account_name="$(terraform -chdir=infrastructure output -raw storage_account_name)"
+          website_url="$(terraform -chdir=infrastructure output -raw website_url)"
+
+          echo "storage_account_name=$storage_account_name" >> "$GITHUB_OUTPUT"
+          echo "website_url=$website_url" >> "$GITHUB_OUTPUT"
+
+      - name: Upload portfolio website
+        shell: bash
+        run: |
+          az storage blob upload-batch \
+            --account-name "${{ steps.terraform_outputs.outputs.storage_account_name }}" \
+            --destination '$web' \
+            --source src \
+            --auth-mode login \
+            --overwrite true \
+            --only-show-errors
+
+      - name: Verify live website
+        shell: bash
+        run: |
+          website_url="${{ steps.terraform_outputs.outputs.website_url }}"
+
+          curl \
+            --fail \
+            --silent \
+            --show-error \
+            --location \
+            --retry 5 \
+            --retry-delay 5 \
+            "$website_url" \
+            --output /dev/null
+
+          echo "### Azure Portfolio Deployment" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployment completed successfully." >> "$GITHUB_STEP_SUMMARY"
+          echo "Website: [$website_url]($website_url)" >> "$GITHUB_STEP_SUMMARY"
