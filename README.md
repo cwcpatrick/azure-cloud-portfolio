@@ -1,8 +1,14 @@
+## Live Demo
+
+[View the live Azure Cloud Portfolio](https://stcwcportfoliofhb27v.z20.web.core.windows.net)
+
+![Live Azure Cloud Portfolio](docs/screenshots/live-site.png)
+
 # Azure Cloud Portfolio
 
 A cloud engineering portfolio hosted as a static website on Microsoft Azure. The infrastructure is provisioned with Terraform, and application updates are deployed automatically through GitHub Actions.
 
-> Project status: Website foundation completed; Azure infrastructure and CI/CD automation are in progress.
+> Project status: Infrastructure provisioned with Terraform and website successfully deployed to Microsoft Azure.
 
 ## Project Objective
 
@@ -163,13 +169,13 @@ The completed solution will be tested by validating:
 - [x] Build the HTML website
 - [x] Add responsive CSS
 - [x] Create a custom 404 page
-- [ ] Provision Azure Storage with Terraform
+- [x] Provision Azure Storage with Terraform
 - [ ] Configure remote Terraform state
-- [ ] Deploy the website manually
+- [x] Deploy the website manually
 - [ ] Configure GitHub OpenID Connect
 - [ ] Create the GitHub Actions workflow
 - [ ] Add automated validation
-- [ ] Capture deployment evidence
+- [x] Capture deployment evidence
 - [ ] Add a custom domain and HTTPS
 
 ## Cleanup
