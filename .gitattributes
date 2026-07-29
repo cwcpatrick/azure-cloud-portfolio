@@ -1,0 +1,13 @@
+# Automatically detect text files
+* text=auto
+
+# Keep infrastructure and CI/CD files consistent across Windows and Linux
+*.tf       text eol=lf
+*.tfvars   text eol=lf
+*.hcl      text eol=lf
+*.yml      text eol=lf
+*.yaml     text eol=lf
+*.sh       text eol=lf
+
+# Keep PowerShell scripts in Windows format
+*.ps1      text eol=crlf
